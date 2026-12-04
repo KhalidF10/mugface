@@ -62,6 +62,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       m.on("style.load", () => recolor(m, PALETTE[theme.current]));
       m.on("moveend", draw);
       m.on("load", draw);
+      m.on("resize", draw);
       map.current = m;
       draw();
     });
