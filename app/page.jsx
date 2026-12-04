@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import {
-  collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp,
+  collection, doc, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp,
 } from "firebase/firestore";
 import { auth, db, google, configured } from "../lib/firebase";
 import { slug } from "../lib/gmaps";
@@ -19,6 +19,28 @@ const Mugs = ({ n, className = "" }) => (
 );
 const ringColor = (s) => (!s ? "var(--grey)" : s >= 2.5 ? "var(--ok)" : s >= 1.5 ? "var(--gold)" : "var(--red)");
 const round1 = (x) => Math.round(x * 10) / 10;
+const FACE_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+const faceOf = (u) => (u && typeof u.face === "string" && FACE_RE.test(u.face) ? u.face : null);
+const ago = (t) => {
+  const s = Math.max(1, (Date.now() - (t?.seconds ? t.seconds * 1000 : Date.now())) / 1000);
+  return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago";
+};
+function Avatar({ u, size = 32 }) {
+  const f = faceOf(u);
+  return f
+    ? <span className="ava" style={{ width: size, height: size, backgroundImage: `url("${f}")` }} />
+    : <span className="ava ini" style={{ width: size, height: size, fontSize: size * 0.42 }}>{(u?.username || "?")[0].toUpperCase()}</span>;
+}
+
+// Square-crop an image file to a small JPEG data URL (stored in Firestore, ~10 KB).
+async function fileToFace(file) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
+  c.width = c.height = 192;
+  c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2.4, s, s, 0, 0, 192, 192);
+  URL.revokeObjectURL(img.src);
+  return c.toDataURL("image/jpeg", 0.8);
+}
 
 export default function Home() {
   const [user, setUser] = useState(undefined);
@@ -71,7 +93,7 @@ function UsernameForm({ user, current, onDone }) {
       if (claim.exists()) { setBusy(false); return setErr("@" + u + " is taken"); }
       const b = writeBatch(db);
       b.set(doc(db, "usernames", u), { uid: user.uid });
-      b.set(doc(db, "users", user.uid), { username: u, updatedAt: serverTimestamp() });
+      b.set(doc(db, "users", user.uid), { username: u, updatedAt: serverTimestamp() }, { merge: true });
       if (current) b.delete(doc(db, "usernames", current));
       await b.commit();
       onDone?.();
@@ -124,7 +146,17 @@ function MugApp({ user, profile }) {
   const score = (pid) => (sel === "all" || sel === "want" ? avg(pid) : (byPlace[pid] || []).find((r) => r.uid === sel)?.mugs || 0);
   const visible = Object.values(places).filter((p) =>
     sel === "all" ? true : sel === "want" ? wants[p.id] : (byPlace[p.id] || []).some((r) => r.uid === sel));
-  const raters = Object.entries(users).filter(([id, u]) => u.username && ratings.some((r) => r.uid === id));
+  const raters = Object.entries(users).filter(([id, u]) => id !== user.uid && u.username && ratings.some((r) => r.uid === id))
+    .sort((a, b) => a[1].username.localeCompare(b[1].username));
+  const iRated = ratings.some((r) => r.uid === user.uid);
+  const feed = useMemo(() => [...ratings].filter((r) => r.updatedAt?.seconds && places[r.placeId])
+    .sort((a, b) => b.updatedAt.seconds - a.updatedAt.seconds).slice(0, 40), [ratings, places]);
+  const [seen, setSeen] = useState(() => { try { return +localStorage.getItem("mf-seen") || 0; } catch { return 0; } });
+  const unread = feed.filter((r) => r.uid !== user.uid && r.updatedAt.seconds * 1000 > seen).length;
+  function openFeed() {
+    setSheet("feed"); const now = Date.now(); setSeen(now);
+    try { localStorage.setItem("mf-seen", String(now)); } catch {}
+  }
   const uname = (id) => (users[id]?.username ? "@" + users[id].username : "@someone");
   const [fly, setFly] = useState(null);
   const [shared, setShared] = useState("");
@@ -140,32 +172,37 @@ function MugApp({ user, profile }) {
   }, []);
   const pins = useMemo(() => visible.map((p) => {
     const s = score(p.id);
-    return { id: p.id, name: p.name, lat: p.lat, lng: p.lng, color: ringColor(s), badge: s ? String(round1(s)) : "" };
-  }), [places, ratings, sel, wants]);
+    const rs = byPlace[p.id] || [];
+    const who = sel !== "all" && sel !== "want" ? sel : rs[0]?.uid; // latest rater, or the filtered friend
+    const u = users[who];
+    return { id: p.id, name: p.name, lat: p.lat, lng: p.lng, color: ringColor(s), badge: s ? String(round1(s)) : "",
+      face: who ? faceOf(u) : null, initial: who ? (u?.username || "?")[0].toUpperCase() : "", n: rs.length };
+  }), [places, ratings, sel, wants, users]);
 
   return (
     <div className="app">
       <header className="top">
         <img className="logo mug" src="/face.jpg" alt="" />
         <h1>Mug Face</h1>
-        <button className="me" onClick={() => setSheet("me")}>@{profile.username}</button>
+        <button className="me" aria-label="Your profile" onClick={() => setSheet("me")}><Avatar u={profile} size={36} /></button>
       </header>
       <nav className="chips" aria-label="Whose ratings">
-        {[["all", "Everyone"], ["want", "Want to go"], ...raters.map(([id]) => [id, uname(id)])].map(([k, l]) => (
+        {[["all", "Everyone"], ...(iRated ? [[user.uid, "Mine"]] : []), ["want", "Want to go"], ...raters.map(([id]) => [id, uname(id)])].map(([k, l]) => (
           <button key={k} className="chip" aria-pressed={sel === k} onClick={() => setSel(k)}>{l}</button>
         ))}
       </nav>
       <section className="stage">
         <MapView pins={pins} dark={dark} flyTo={fly} onPinClick={(id) => places[id] && setOpen(places[id])} />
         <button className="float addBtn" onClick={() => setSheet("add")}>+ Add a place</button>
-        <button className="float listBtn" onClick={() => setSheet("list")}>Ranked ({visible.length})</button>
+        <button className="float listBtn" onClick={() => setSheet("list")}>Ranked <span className="cnt">{visible.length}</span></button>
+        <button className="float feedBtn" onClick={openFeed}>Latest{unread > 0 && <span className="dot">{unread}</span>}</button>
         <button className="float locBtn" aria-label="Show my location" onClick={() =>
           navigator.geolocation?.getCurrentPosition((g) => setFly({ lat: g.coords.latitude, lng: g.coords.longitude, zoom: 14 }))}>Near me</button>
       </section>
 
       {sheet === "list" && (
         <Sheet onClose={() => setSheet(null)}>
-          <h2>{sel === "all" ? "The crew's ranking" : sel === "want" ? "Want to go" : uname(sel) + "'s ranking"}</h2>
+          <h2>{sel === "all" ? "The crew's ranking" : sel === "want" ? "Want to go" : sel === user.uid ? "Your ranking" : uname(sel) + "'s ranking"}</h2>
           <p className="sub">Tap a place to see who rated it.</p>
           <div className="list">
             {visible.length ? visible.map((p) => ({ p, s: score(p.id), n: (byPlace[p.id] || []).length }))
@@ -187,8 +224,27 @@ function MugApp({ user, profile }) {
         </Sheet>
       )}
 
+      {sheet === "feed" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <h2>Latest</h2>
+          <p className="sub">What the crew has been rating.</p>
+          <div className="feed">
+            {feed.length ? feed.map((r) => (
+              <button key={r.placeId + r.uid} className="fi" onClick={() => { setSheet(null); setOpen(places[r.placeId]); setFly({ lat: places[r.placeId].lat, lng: places[r.placeId].lng, zoom: 15.5 }); }}>
+                <Avatar u={users[r.uid]} size={40} />
+                <span className="ft"><b>{r.uid === user.uid ? "You" : uname(r.uid)}</b> rated <b>{places[r.placeId].name}</b>
+                  <small>{ago(r.updatedAt)}{r.dish ? " · order: " + r.dish : ""}</small>
+                  {r.note && <em>“{r.note}”</em>}</span>
+                <Mugs n={r.mugs} />
+              </button>
+            )) : <div className="empty">No ratings yet. Add a place to start the feed.</div>}
+          </div>
+        </Sheet>
+      )}
+
       {sheet === "me" && (
         <Sheet onClose={() => setSheet(null)}>
+          <FaceForm user={user} profile={profile} />
           <UsernameForm user={user} current={profile.username} onDone={() => setSheet(null)} />
           <div className="row"><button className="btn ghost" onClick={() => signOut(auth)}>Sign out</button></div>
         </Sheet>
@@ -196,8 +252,34 @@ function MugApp({ user, profile }) {
 
       {open && (
         <PlaceSheet key={open.id} start={open} known={places[open.id]} reviews={byPlace[open.id] || []}
-          user={user} uname={uname} wanted={!!wants[open.id]} onClose={() => setOpen(null)} />
+          user={user} uname={uname} users={users} wanted={!!wants[open.id]} onClose={() => setOpen(null)} />
       )}
+    </div>
+  );
+}
+
+function FaceForm({ user, profile }) {
+  const [msg, setMsg] = useState("");
+  async function pick(e) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    setMsg("Saving…");
+    try {
+      const face = await fileToFace(f);
+      await updateDoc(doc(db, "users", user.uid), { face, updatedAt: serverTimestamp() });
+      setMsg("Saved ✓");
+    } catch { setMsg("Couldn't use that photo. Try another one."); }
+  }
+  return (
+    <div className="faceform">
+      <Avatar u={profile} size={84} />
+      <div>
+        <h2>Your mug</h2>
+        <p className="sub">Your face marks the places you rate. Use a close-up selfie.</p>
+        <label className="btn pri upl">{faceOf(profile) ? "Change photo" : "Add your face"}
+          <input type="file" accept="image/*" onChange={pick} hidden /></label>
+        <div className={msg.startsWith("Saved") ? "ok" : "err"}>{msg}</div>
+      </div>
     </div>
   );
 }
@@ -328,7 +410,7 @@ function AddPlace({ onFound, initialLink = "" }) {
   );
 }
 
-function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
+function PlaceSheet({ start, known, reviews, user, uname, users, wanted, onClose }) {
   const p = known || start;
   const mine = reviews.find((r) => r.uid === user.uid);
   const [mugs, setMugs] = useState(mine?.mugs || 0);
@@ -409,7 +491,7 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
 
           {reviews.map((r) => (
             <div className="rev" key={r.uid}>
-              <b>{uname(r.uid)}</b><Mugs n={r.mugs} />
+              <span className="who"><Avatar u={users[r.uid]} size={28} /><b>{r.uid === user.uid ? "You" : uname(r.uid)}</b></span><Mugs n={r.mugs} />
               {r.dish && <p>Order: {r.dish}</p>}
               {r.note && <p>“{r.note}”</p>}
             </div>

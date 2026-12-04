@@ -9,6 +9,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create, update: if signedIn() && me() == uid
         && request.resource.data.username is string
+        && (!('face' in request.resource.data) || (request.resource.data.face is string && request.resource.data.face.size() < 120000))
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid;
 
       // "Want to go" list

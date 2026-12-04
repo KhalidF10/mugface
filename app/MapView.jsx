@@ -60,6 +60,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       });
       m.touchZoomRotate.disableRotation();
       m.on("style.load", () => recolor(m, PALETTE[theme.current]));
+      m.on("moveend", draw);
       map.current = m;
       draw();
     });
@@ -73,18 +74,39 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
     map.current?.setStyle(STYLE[t]);
   }, [dark]);
 
+  // Face pins, grouped when they'd overlap on screen (48 px), regrouped after every move.
   function draw() {
-    if (!map.current) return;
+    const m = map.current;
+    if (!m) return;
     markers.current.forEach((k) => k.remove());
-    markers.current = pinsRef.current.map((p) => {
+    const groups = [];
+    for (const p of pinsRef.current) {
+      const pt = m.project([p.lng, p.lat]);
+      const g = groups.find((g) => Math.hypot(g.x - pt.x, g.y - pt.y) < 48);
+      if (g) g.items.push(p); else groups.push({ x: pt.x, y: pt.y, items: [p] });
+    }
+    markers.current = groups.map((g) => {
+      const top = [...g.items].sort((a, b) => (b.n || 0) - (a.n || 0))[0];
       const el = document.createElement("button");
-      el.className = "pin";
-      el.style.borderColor = p.color;
-      el.style.setProperty("--pc", p.color);
-      el.setAttribute("aria-label", p.name);
-      if (p.badge) { const b = document.createElement("b"); b.textContent = p.badge; el.appendChild(b); }
-      el.addEventListener("click", (e) => { e.stopPropagation(); click.current(p.id); });
-      return new lib.current.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(map.current);
+      el.className = "pin" + (g.items.length > 1 ? " cluster" : "");
+      el.style.borderColor = g.items.length > 1 ? "var(--ink)" : top.color;
+      el.style.setProperty("--pc", g.items.length > 1 ? "var(--ink)" : top.color);
+      if (top.face) el.style.backgroundImage = `url("${top.face}")`;
+      else if (top.initial) { el.classList.add("ini"); el.textContent = top.initial; }
+      el.setAttribute("aria-label", g.items.length > 1 ? g.items.length + " places" : top.name);
+      const label = g.items.length > 1 ? String(g.items.length) : top.badge;
+      if (label) { const b = document.createElement("b"); b.textContent = label; el.appendChild(b); }
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (g.items.length === 1 || m.getZoom() >= 17.5) return click.current(top.id);
+        const lngs = g.items.map((p) => p.lng), lats = g.items.map((p) => p.lat);
+        m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+          { padding: 90, maxZoom: 18, duration: 700 });
+      });
+      const ll = g.items.length > 1
+        ? [g.items.reduce((s, p) => s + p.lng, 0) / g.items.length, g.items.reduce((s, p) => s + p.lat, 0) / g.items.length]
+        : [top.lng, top.lat];
+      return new lib.current.Marker({ element: el }).setLngLat(ll).addTo(m);
     });
   }
   useEffect(draw, [pins]);
