@@ -1,6 +1,6 @@
 # Mug Face — setup
 
-Friends rate restaurants out of three mugs on a worldwide Google Map.
+Friends rate restaurants out of three mugs on a worldwide map.
 Stack: Next.js on Vercel, Firebase (Google sign-in + Firestore), free OpenStreetMap basemap (Leaflet + CARTO). No Google Cloud billing needed.
 
 Add a restaurant by pasting its Google Maps share link (the server reads the name and location from the link), or search OpenStreetMap.
