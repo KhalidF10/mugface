@@ -145,6 +145,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       } catch { return fallback(); }
       m.touchZoomRotate.disableRotation();
       eng.current = { kind: "gl", map: m, lib, ready: false };
+      try { window.__mugMap = m; } catch {}
       m.on("style.load", () => recolor(m, PALETTE[darkRef.current ? "dark" : "light"]));
       m.on("load", () => { clearTimeout(timer); eng.current.ready = true; draw(); });
       m.on("moveend", draw);
