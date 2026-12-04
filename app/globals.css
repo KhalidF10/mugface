@@ -100,3 +100,8 @@ label { display: block; font-weight: 800; font-size: 14px; margin: 12px 0 4px; }
 .splash form p { margin: 4px 0 14px; max-width: none; }
 .splash form h2 { font-size: 34px; }
 .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+.wide { width: 100%; min-height: 54px; font-size: 17px; }
+.paste { display: flex; gap: 8px; }
+.paste .field { flex: 1; }
+.ok { color: var(--ok); font-weight: 800; min-height: 1.4em; margin-top: 8px; }
+.opt { color: var(--mute); font-weight: 400; }

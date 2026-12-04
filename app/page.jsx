@@ -124,6 +124,12 @@ function MugApp({ user, profile }) {
   const raters = Object.entries(users).filter(([id, u]) => u.username && ratings.some((r) => r.uid === id));
   const uname = (id) => (users[id]?.username ? "@" + users[id].username : "@someone");
   const [fly, setFly] = useState(null);
+  const [shared, setShared] = useState("");
+  useEffect(() => { // Android: Google Maps → Share → Mug Face
+    const sp = new URLSearchParams(location.search);
+    const t = [sp.get("url"), sp.get("text"), sp.get("title")].filter(Boolean).join(" ");
+    if (/https?:\/\//.test(t)) { setShared(t); setSheet("add"); history.replaceState(null, "", "/"); }
+  }, []);
   const [dark, setDark] = useState(false);
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)"); setDark(mq.matches);
@@ -174,7 +180,7 @@ function MugApp({ user, profile }) {
 
       {sheet === "add" && (
         <Sheet onClose={() => setSheet(null)}>
-          <AddPlace known={places} onFound={(p) => { setSheet(null); setFly({ lat: p.lat, lng: p.lng, zoom: 16 }); setOpen(places[p.id] || p); }} />
+          <AddPlace initialLink={shared} onFound={(p) => { setSheet(null); setFly({ lat: p.lat, lng: p.lng, zoom: 16 }); setOpen(places[p.id] || p); }} />
         </Sheet>
       )}
 
@@ -205,27 +211,48 @@ function Sheet({ children, onClose }) {
   );
 }
 
-function AddPlace({ known, onFound }) {
-  const [link, setLink] = useState("");
+const dist = (a, b, c, d) => { const R = 6371e3, r = Math.PI / 180, x = (d - b) * r * Math.cos(((a + c) / 2) * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; };
+
+function AddPlace({ onFound, initialLink = "" }) {
+  const [link, setLink] = useState(initialLink);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState([]);
+  const [near, setNear] = useState(null); // null | "loading" | [] | list
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [needName, setNeedName] = useState(null);
+  const tried = useRef("");
 
-  async function fromLink(e) {
-    e.preventDefault();
+  // A pasted Google Maps link is read automatically.
+  useEffect(() => {
     const url = (link.match(/https?:\/\/\S+/) || [])[0];
-    if (!url) return setMsg("Paste the link from Google Maps → Share.");
-    setBusy(true); setMsg("");
-    try {
-      const r = await fetch("/api/resolve?url=" + encodeURIComponent(url));
-      const p = await r.json();
-      if (p.lat == null) setMsg("Couldn't read a location from that link. Open the restaurant's page in Google Maps, then Share → Copy link.");
-      else if (!p.name) setNeedName({ ...p, mapsUrl: url });
-      else onFound({ ...p, mapsUrl: url, address: p.address || "" });
-    } catch { setMsg("Couldn't open that link. Check your connection."); }
-    setBusy(false);
+    if (!url || tried.current === url) return;
+    tried.current = url;
+    (async () => {
+      setBusy(true); setMsg("");
+      try {
+        const r = await fetch("/api/resolve?url=" + encodeURIComponent(url));
+        const p = await r.json();
+        if (p.lat == null) setMsg("Couldn't read a location from that link. Open the restaurant's page in Google Maps, then Share → Copy link.");
+        else if (!p.name) setNeedName({ ...p, mapsUrl: url });
+        else onFound({ ...p, mapsUrl: url, address: p.address || "" });
+      } catch { setMsg("Couldn't open that link. Check your connection."); }
+      setBusy(false);
+    })();
+  }, [link]);
+
+  function whereAmI() {
+    if (!navigator.geolocation) return setMsg("Location isn't available on this device.");
+    setNear("loading"); setMsg("");
+    navigator.geolocation.getCurrentPosition(async (g) => {
+      const { latitude: la, longitude: lo } = g.coords;
+      try {
+        const r = await fetch(`/api/nearby?lat=${la}&lng=${lo}`);
+        const j = await r.json();
+        if (!j.places) throw new Error();
+        setNear(j.places.map((p) => ({ ...p, m: dist(la, lo, p.lat, p.lng) })).sort((a, b) => a.m - b.m).slice(0, 15));
+      } catch { setNear(null); setMsg("Couldn't load nearby places. Try the Google Maps link instead."); }
+    }, () => { setNear(null); setMsg("Allow location access to see restaurants around you."); }, { enableHighAccuracy: true, timeout: 12000 });
   }
 
   useEffect(() => {
@@ -255,27 +282,37 @@ function AddPlace({ known, onFound }) {
     </form>
   );
 
+  const Row = ({ h, extra }) => (
+    <button className="tk" onClick={() => onFound(h)}>
+      <span className="rk">+</span><h3>{h.name}</h3><span className="meta">{extra || h.address || " "}</span>
+    </button>
+  );
+
   return (
     <>
       <h2>Add a place</h2>
-      <form onSubmit={fromLink}>
-        <label htmlFor="lnk">Paste a Google Maps link</label>
-        <p className="sub" style={{ margin: "0 0 6px" }}>In Google Maps: open the restaurant → Share → Copy link.</p>
-        <input id="lnk" className="field" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={link} onChange={(e) => setLink(e.target.value)} />
-        <div className="err">{msg}</div>
-        <div className="row" style={{ marginTop: 4 }}>
-          <button className="btn pri" disabled={busy}>{busy ? "Reading link…" : "Add from link"}</button>
-          <button type="button" className="btn" onClick={async () => { try { setLink(await navigator.clipboard.readText()); } catch {} }}>Paste</button>
+      <button className="btn pri wide" onClick={whereAmI} disabled={near === "loading"}>
+        {near === "loading" ? "Finding restaurants around you…" : "📍 I'm here: rate where I am"}
+      </button>
+      {Array.isArray(near) && (
+        <div className="list" style={{ marginTop: 10 }}>
+          {near.length ? near.map((h) => <Row key={h.id} h={h} extra={Math.round(h.m) + " m away"} />)
+            : <p className="sub">Nothing found right here. Use a Google Maps link below.</p>}
         </div>
-      </form>
-      <label htmlFor="srch" style={{ marginTop: 22 }}>Or search (OpenStreetMap)</label>
-      <input id="srch" className="field" type="search" placeholder="Restaurant name" value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+
+      <label htmlFor="lnk" style={{ marginTop: 22 }}>Or paste a Google Maps link</label>
+      <div className="paste">
+        <input id="lnk" className="field" inputMode="url" placeholder="Google Maps → Share → Copy link" value={link}
+          onChange={(e) => setLink(e.target.value)} />
+        <button type="button" className="btn" onClick={async () => { try { setLink(await navigator.clipboard.readText()); } catch { document.getElementById("lnk").focus(); } }}>Paste</button>
+      </div>
+      <div className="err">{busy ? "Reading link…" : msg}</div>
+
+      <label htmlFor="srch" style={{ marginTop: 14 }}>Or search by name</label>
+      <input id="srch" className="field" type="search" placeholder="Restaurant name and city" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="list" style={{ marginTop: 10 }}>
-        {hits.map((h) => (
-          <button key={h.id} className="tk" onClick={() => onFound(h)}>
-            <span className="rk">+</span><h3>{h.name}</h3><span className="meta">{h.address}</span>
-          </button>
-        ))}
+        {hits.map((h) => <Row key={h.id} h={h} />)}
         {q.trim().length >= 3 && !hits.length && <p className="sub">No matches. The Google Maps link works for any place.</p>}
       </div>
     </>
@@ -298,18 +335,19 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
       await setDoc(ref, { name: p.name.slice(0, 80), address: (p.address || "").slice(0, 160), lat: p.lat, lng: p.lng,
         mapsUrl: /^https:\/\//.test(p.mapsUrl || "") ? p.mapsUrl : "", addedBy: user.uid, createdAt: serverTimestamp() });
   }
-  async function save(e) {
-    e.preventDefault();
-    if (!mugs) return setErr("Pick 1, 2 or 3 mugs");
-    setBusy(true); setErr("");
+  const [saved, setSaved] = useState("");
+  async function save(m = mugs, close = false) {
+    if (!m) return setErr("Tap 1, 2 or 3 mugs");
+    setBusy(true); setErr(""); setSaved("");
     try {
       await ensurePlace();
       await setDoc(doc(db, "ratings", `${p.id}_${user.uid}`), {
-        placeId: p.id, uid: user.uid, mugs, dish: dish.trim().slice(0, 60), note: note.trim().slice(0, 140),
+        placeId: p.id, uid: user.uid, mugs: m, dish: dish.trim().slice(0, 60), note: note.trim().slice(0, 140),
         updatedAt: serverTimestamp(),
       });
       if (wanted) await deleteDoc(doc(db, "users", user.uid, "wants", p.id));
-      onClose();
+      setSaved("Saved ✓");
+      if (close) onClose();
     } catch { setErr("Couldn't save. Check your connection and try again."); }
     setBusy(false);
   }
@@ -338,24 +376,25 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
             <><Mugs n={a} className="big" /><p className="sub">{round1(a)} mugs from {reviews.length} {reviews.length > 1 ? "friends" : "friend"}</p></>
           ) : <p className="sub">Nobody has rated this yet. Be first.</p>}
 
-          <form onSubmit={save}>
-            <label>Your mugs</label>
+          <form onSubmit={(e) => { e.preventDefault(); save(mugs, true); }}>
+            <label>Tap your mugs</label>
             <div className="pick">
               {[1, 2, 3].map((m) => (
-                <button type="button" key={m} aria-pressed={mugs === m} onClick={() => setMugs(m)}>
+                <button type="button" key={m} aria-pressed={mugs === m} disabled={busy} onClick={() => { setMugs(m); save(m); }}>
                   <Mugs n={m} />{LABEL[m]}
                 </button>
               ))}
             </div>
-            <label htmlFor="dish">Best dish</label>
+            <div className="ok">{saved}</div>
+            <label htmlFor="dish">Best dish <span className="opt">optional</span></label>
             <input id="dish" className="field" maxLength={60} value={dish} onChange={(e) => setDish(e.target.value)} placeholder="What to order" />
-            <label htmlFor="note">Verdict</label>
+            <label htmlFor="note">Verdict <span className="opt">optional</span></label>
             <input id="note" className="field" maxLength={140} value={note} onChange={(e) => setNote(e.target.value)} placeholder="One line" />
             <div className="err">{err}</div>
             <div className="row">
-              <button className="btn pri" disabled={busy}>{mine ? "Update" : "Save rating"}</button>
-              {!mine && <button type="button" className="btn" onClick={toggleWant}>{wanted ? "★ On my list" : "☆ Want to go"}</button>}
-              {mine && <button type="button" className="btn ghost" onClick={remove}>Remove my rating</button>}
+              <button className="btn pri" disabled={busy || !mugs}>Done</button>
+              {!mugs && <button type="button" className="btn" onClick={toggleWant}>{wanted ? "★ On my list" : "☆ Want to go"}</button>}
+              {mugs > 0 && <button type="button" className="btn ghost" onClick={remove}>Remove my rating</button>}
             </div>
           </form>
 
@@ -366,7 +405,7 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
               {r.note && <p>“{r.note}”</p>}
             </div>
           ))}
-          <div className="row"><button className="btn ghost" onClick={onClose}>Close</button></div>
+          {!mugs && <div className="row"><button className="btn ghost" onClick={onClose}>Close</button></div>}
         </>
       )}
     </Sheet>
