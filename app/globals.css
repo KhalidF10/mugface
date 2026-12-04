@@ -166,3 +166,6 @@ label { display: block; font-weight: 500; font-size: 13px; color: var(--mute); m
 .pick .mean { font-size: 12px; line-height: 1.25; color: var(--mute); text-align: center; padding: 0 4px; }
 .pick button[aria-pressed="true"] .mean { color: var(--ink); font-weight: 700; }
 .verdict { color: var(--ink); font-weight: 700; }
+.leaflet-control-attribution { font-size: 10px !important; line-height: 1.4 !important; background: color-mix(in srgb, var(--bg) 80%, transparent) !important; color: var(--mute) !important; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.leaflet-control-attribution a { color: var(--mute) !important; }
+.leaflet-control-attribution svg { display: none !important; }
