@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 
 // Main engine: MapLibre GL vector map (OpenFreeMap, OpenStreetMap data), recoloured to Mug Face's palette.
-// Fallback: if WebGL is missing or the vector map hasn't loaded within 8 s (older phones, in-app
-// browsers, blocked networks), switch to Leaflet with plain OpenStreetMap tiles. Both are free, no key.
+// Fallback: if WebGL is missing or the vector map's style hasn't loaded within 15 s (older phones,
+// in-app browsers, blocked networks), switch to Leaflet with Esri street tiles (English labels). Both free, no key.
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const PALETTE = {
   light: { bg: "#d9ceb8", water: "#b7cccc", green: "#c4cc9c", building: "#d0c5ae", minor: "#f3ecdf", major: "#f7f1e6",
@@ -109,9 +109,10 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       if (!box.current) return;
       const L = mod.default || mod;
       const map = L.map(box.current, { zoomControl: false }).setView([view.lat, view.lng], Math.round(view.zoom));
-      const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      // Esri street tiles: English labels worldwide, no key.
+      const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 19, className: darkRef.current ? "tiles-dark" : "",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
       }).addTo(map);
       eng.current = { kind: "leaflet", map, lib: L, tiles, ready: true };
       map.on("moveend", draw);
@@ -145,13 +146,15 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       } catch { return fallback(); }
       m.touchZoomRotate.disableRotation();
       eng.current = { kind: "gl", map: m, lib, ready: false };
-      m.on("style.load", () => recolor(m, PALETTE[darkRef.current ? "dark" : "light"]));
+      // The style loading proves the vector map works here, so stop the fallback timer then
+      // (waiting for every tile, as "load" does, can take longer than the timer on mobile data).
+      m.on("style.load", () => { clearTimeout(timer); recolor(m, PALETTE[darkRef.current ? "dark" : "light"]); });
       m.on("load", () => { clearTimeout(timer); recolor(m, PALETTE[darkRef.current ? "dark" : "light"]); eng.current.ready = true; draw(); });
       // Safety net: re-apply colours whenever a style finishes loading (some loads skip style.load timing).
       m.on("idle", () => { if (m.__painted !== m.getStyle()?.name + darkRef.current) { recolor(m, PALETTE[darkRef.current ? "dark" : "light"]); m.__painted = m.getStyle()?.name + darkRef.current; } });
       m.on("moveend", draw);
       m.on("resize", draw);
-      timer = setTimeout(() => { if (!eng.current?.ready) fallback(); }, 8000);
+      timer = setTimeout(() => { if (!eng.current?.ready) fallback(); }, 15000);
     }).catch(fallback);
     return () => {
       dead = true; clearTimeout(timer);
