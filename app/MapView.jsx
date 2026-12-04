@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-// Free worldwide map: Leaflet + CARTO basemap (OpenStreetMap data). No API key.
+// Free worldwide map: Leaflet + OpenStreetMap tiles. No API key.
 export default function MapView({ pins, onPinClick, flyTo, dark }) {
   const box = useRef(null);
   const map = useRef(null);
@@ -29,10 +29,10 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
   function setTiles() {
     if (!map.current) return;
     tiles.current?.remove();
-    const style = dark ? "dark_all" : "rastertiles/voyager";
-    tiles.current = L.current.tileLayer(`https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`, {
-      subdomains: "abcd", maxZoom: 20,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    // OpenStreetMap standard tiles: free, no key (attribution required).
+    tiles.current = L.current.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, className: dark ? "tiles-dark" : "",
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map.current);
   }
   useEffect(setTiles, [dark]);

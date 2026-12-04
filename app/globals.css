@@ -99,3 +99,4 @@ label { display: block; font-weight: 800; font-size: 14px; margin: 12px 0 4px; }
 .splash p { color: var(--mute); max-width: 32ch; margin: 10px auto 22px; }
 .splash form p { margin: 4px 0 14px; max-width: none; }
 .splash form h2 { font-size: 34px; }
+.tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
