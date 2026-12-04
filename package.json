@@ -8,13 +8,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "prebuild": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/maplibre-gl-worker.mjs",
-    "predev": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/maplibre-gl-worker.mjs"
+    "start": "next start"
   },
   "dependencies": {
     "firebase": "13.4.0",
-    "maplibre-gl": "6.21.0",
+    "leaflet": "1.9.4",
+    "maplibre-gl": "4.7.1",
     "next": "16.5.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"

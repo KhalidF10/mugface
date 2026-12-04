@@ -2,8 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
-// Vector map: MapLibre GL + OpenFreeMap (OpenStreetMap data). Free, no API key.
-// The base style is recoloured to Mug Face's palette.
+// Main engine: MapLibre GL vector map (OpenFreeMap, OpenStreetMap data), recoloured to Mug Face's palette.
+// Fallback: if WebGL is missing or the vector map hasn't loaded within 8 s (older phones, in-app
+// browsers, blocked networks), switch to Leaflet with plain OpenStreetMap tiles. Both are free, no key.
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const PALETTE = {
   light: { bg: "#d9ceb8", water: "#b7cccc", green: "#c4cc9c", building: "#d0c5ae", minor: "#f3ecdf", major: "#f7f1e6",
@@ -11,6 +12,7 @@ const PALETTE = {
   dark: { bg: "#1c1915", water: "#16242a", green: "#232a1b", building: "#24201b", minor: "#332e27", major: "#3e3830",
     motor: "#5a3a2c", casing: "#13110e", rail: "#2e2a24", text: "#b3a993", halo: "#1c1915", border: "#4a4237" },
 };
+const CENTER = { lat: 24.7136, lng: 46.6753 };
 
 function recolor(map, c) {
   const set = (id, prop, val) => { try { map.setPaintProperty(id, prop, val); } catch {} };
@@ -36,83 +38,135 @@ function recolor(map, c) {
   }
 }
 
+const hasWebGL = () => {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+};
+
 export default function MapView({ pins, onPinClick, flyTo, dark }) {
   const box = useRef(null);
-  const map = useRef(null);
-  const lib = useRef(null);
+  const eng = useRef(null); // { kind: "gl" | "leaflet", map, lib, tiles?, ready }
   const markers = useRef([]);
   const click = useRef(onPinClick);
-  const theme = useRef(dark ? "dark" : "light");
   const pinsRef = useRef(pins);
+  const darkRef = useRef(dark);
   click.current = onPinClick;
   pinsRef.current = pins;
 
-  useEffect(() => {
-    let dead = false;
-    import("maplibre-gl").then((mod) => {
-      if (dead || map.current) return;
-      lib.current = mod.default || mod;
-      // The bundler can't package MapLibre's worker; it's copied to /public at build time.
-      try { lib.current.setWorkerUrl("/maplibre-gl-worker.mjs"); } catch {}
-      const m = new lib.current.Map({
-        container: box.current, style: STYLE[theme.current], center: [46.6753, 24.7136], zoom: 10.5,
-        attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
-      });
-      m.touchZoomRotate.disableRotation();
-      m.on("style.load", () => recolor(m, PALETTE[theme.current]));
-      m.on("moveend", draw);
-      m.on("load", draw);
-      m.on("resize", draw);
-      map.current = m;
-      draw();
-    });
-    return () => { dead = true; markers.current.forEach((k) => k.remove()); map.current?.remove(); map.current = null; };
-  }, []);
-
-  useEffect(() => {
-    const t = dark ? "dark" : "light";
-    if (t === theme.current) return;
-    theme.current = t;
-    map.current?.setStyle(STYLE[t]);
-  }, [dark]);
+  const project = (lat, lng) => {
+    const e = eng.current;
+    return e.kind === "gl" ? e.map.project([lng, lat]) : e.map.latLngToContainerPoint([lat, lng]);
+  };
+  const fit = (lats, lngs) => {
+    const e = eng.current, s = Math.min(...lats), w = Math.min(...lngs), n = Math.max(...lats), ea = Math.max(...lngs);
+    if (e.kind === "gl") e.map.fitBounds([[w, s], [ea, n]], { padding: 90, maxZoom: 18, duration: 700 });
+    else e.map.fitBounds([[s, w], [n, ea]], { padding: [90, 90], maxZoom: 18 });
+  };
+  const addMarker = (el, lat, lng) => {
+    const e = eng.current;
+    if (e.kind === "gl") return new e.lib.Marker({ element: el }).setLngLat([lng, lat]).addTo(e.map);
+    return e.lib.marker([lat, lng], { icon: e.lib.divIcon({ html: el, className: "pinwrap", iconSize: [50, 50], iconAnchor: [25, 25] }) }).addTo(e.map);
+  };
 
   // Face pins, grouped when they'd overlap on screen (58 px), regrouped after every move.
   function draw() {
-    const m = map.current;
-    if (!m) return;
+    if (!eng.current?.ready) return;
     markers.current.forEach((k) => k.remove());
     const groups = [];
     for (const p of pinsRef.current) {
-      const pt = m.project([p.lng, p.lat]);
+      const pt = project(p.lat, p.lng);
       const g = groups.find((g) => Math.hypot(g.x - pt.x, g.y - pt.y) < 58);
       if (g) g.items.push(p); else groups.push({ x: pt.x, y: pt.y, items: [p] });
     }
     markers.current = groups.map((g) => {
+      const many = g.items.length > 1;
       const top = [...g.items].sort((a, b) => (b.n || 0) - (a.n || 0))[0];
       const el = document.createElement("button");
-      el.className = "pin" + (g.items.length > 1 ? " cluster" : "");
-      el.style.borderColor = g.items.length > 1 ? "var(--ink)" : top.color;
-      el.style.setProperty("--pc", g.items.length > 1 ? "var(--ink)" : top.color);
-      el.setAttribute("aria-label", g.items.length > 1 ? g.items.length + " places" : top.name);
-      const label = g.items.length > 1 ? String(g.items.length) : top.badge;
+      el.className = "pin" + (many ? " cluster" : "");
+      el.style.borderColor = many ? "var(--ink)" : top.color;
+      el.style.setProperty("--pc", many ? "var(--ink)" : top.color);
+      el.setAttribute("aria-label", many ? g.items.length + " places" : top.name);
+      const label = many ? String(g.items.length) : top.badge;
       if (label) { const b = document.createElement("b"); b.textContent = label; el.appendChild(b); }
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        if (g.items.length === 1 || m.getZoom() >= 17.5) return click.current(top.id);
-        const lngs = g.items.map((p) => p.lng), lats = g.items.map((p) => p.lat);
-        m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-          { padding: 90, maxZoom: 18, duration: 700 });
+        if (!many || eng.current.map.getZoom() >= 17.5) return click.current(top.id);
+        fit(g.items.map((p) => p.lat), g.items.map((p) => p.lng));
       });
-      const ll = g.items.length > 1
-        ? [g.items.reduce((s, p) => s + p.lng, 0) / g.items.length, g.items.reduce((s, p) => s + p.lat, 0) / g.items.length]
-        : [top.lng, top.lat];
-      return new lib.current.Marker({ element: el }).setLngLat(ll).addTo(m);
+      const lat = many ? g.items.reduce((s, p) => s + p.lat, 0) / g.items.length : top.lat;
+      const lng = many ? g.items.reduce((s, p) => s + p.lng, 0) / g.items.length : top.lng;
+      return addMarker(el, lat, lng);
     });
   }
+
+  function startLeaflet(view) {
+    import("leaflet").then((mod) => {
+      if (!box.current) return;
+      const L = mod.default || mod;
+      const map = L.map(box.current, { zoomControl: false }).setView([view.lat, view.lng], Math.round(view.zoom));
+      const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19, className: darkRef.current ? "tiles-dark" : "",
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(map);
+      eng.current = { kind: "leaflet", map, lib: L, tiles, ready: true };
+      map.on("moveend", draw);
+      draw();
+    });
+  }
+
+  useEffect(() => {
+    let dead = false, timer;
+    const view = { ...CENTER, zoom: 10.5 };
+    const fallback = () => {
+      if (dead || eng.current?.kind === "leaflet") return;
+      clearTimeout(timer);
+      const m = eng.current?.map;
+      if (m) { try { const c = m.getCenter(); view.lat = c.lat; view.lng = c.lng; view.zoom = m.getZoom(); m.remove(); } catch {} }
+      markers.current = []; eng.current = null;
+      if (box.current) box.current.innerHTML = "";
+      startLeaflet(view);
+    };
+    if (!hasWebGL()) { fallback(); return () => { dead = true; }; }
+    import("maplibre-gl").then((mod) => {
+      if (dead) return;
+      const lib = mod.default || mod;
+      let m;
+      try {
+        m = new lib.Map({
+          container: box.current, style: STYLE[darkRef.current ? "dark" : "light"], center: [CENTER.lng, CENTER.lat], zoom: 10.5,
+          attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
+        });
+      } catch { return fallback(); }
+      m.touchZoomRotate.disableRotation();
+      eng.current = { kind: "gl", map: m, lib, ready: false };
+      m.on("style.load", () => recolor(m, PALETTE[darkRef.current ? "dark" : "light"]));
+      m.on("load", () => { clearTimeout(timer); eng.current.ready = true; draw(); });
+      m.on("moveend", draw);
+      m.on("resize", draw);
+      timer = setTimeout(() => { if (!eng.current?.ready) fallback(); }, 8000);
+    }).catch(fallback);
+    return () => {
+      dead = true; clearTimeout(timer);
+      markers.current.forEach((k) => k.remove());
+      try { eng.current?.map.remove(); } catch {}
+      eng.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    darkRef.current = dark;
+    const e = eng.current;
+    if (!e) return;
+    if (e.kind === "gl") e.map.setStyle(STYLE[dark ? "dark" : "light"]);
+    else e.tiles?.getContainer()?.classList.toggle("tiles-dark", !!dark);
+  }, [dark]);
+
   useEffect(draw, [pins]);
 
   useEffect(() => {
-    if (flyTo && map.current) map.current.flyTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom || 15.5, speed: 1.4 });
+    const e = eng.current;
+    if (!flyTo || !e) return;
+    if (e.kind === "gl") e.map.flyTo({ center: [flyTo.lng, flyTo.lat], zoom: flyTo.zoom || 15.5, speed: 1.4 });
+    else e.map.flyTo([flyTo.lat, flyTo.lng], Math.round(flyTo.zoom || 15), { duration: 0.8 });
   }, [flyTo]);
 
   return <div ref={box} className="map" />;

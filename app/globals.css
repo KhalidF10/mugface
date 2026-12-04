@@ -154,3 +154,8 @@ label { display: block; font-weight: 500; font-size: 13px; color: var(--mute); m
 .splash .btn.pri { background: var(--red); border-color: var(--red); color: #fff; padding: 12px 24px; }
 .splash form p { margin: 4px 0 14px; max-width: none; }
 .splash form h2 { font-size: 28px; }
+
+/* Leaflet fallback map */
+.leaflet-container { background: var(--bg); font: inherit; }
+.pinwrap { background: none; border: 0; display: grid; place-items: center; }
+.tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) sepia(.15); }
