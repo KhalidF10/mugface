@@ -6,10 +6,10 @@ import { useEffect, useRef } from "react";
 // The base style is recoloured to Mug Face's palette.
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const PALETTE = {
-  light: { bg: "#dcd2be", water: "#c6d2cf", green: "#d2d1b3", building: "#d4cab5", minor: "#efe8da", major: "#f4eee2",
-    motor: "#dcb7a1", casing: "#c9bda5", rail: "#c4b8a1", text: "#5f5848", halo: "#e6decd", border: "#b5a990" },
-  dark: { bg: "#1c1915", water: "#19211f", green: "#1f2119", building: "#221f1a", minor: "#2e2a24", major: "#38332c",
-    motor: "#4e3429", casing: "#13110e", rail: "#2e2a24", text: "#a49b8a", halo: "#1c1915", border: "#3e3830" },
+  light: { bg: "#d9ceb8", water: "#b7cccc", green: "#c4cc9c", building: "#d0c5ae", minor: "#f3ecdf", major: "#f7f1e6",
+    motor: "#d9ab8f", casing: "#c4b79c", rail: "#bdb09a", text: "#4a4334", halo: "#e9e1d0", border: "#a99b80" },
+  dark: { bg: "#1c1915", water: "#16242a", green: "#232a1b", building: "#24201b", minor: "#332e27", major: "#3e3830",
+    motor: "#5a3a2c", casing: "#13110e", rail: "#2e2a24", text: "#b3a993", halo: "#1c1915", border: "#4a4237" },
 };
 
 function recolor(map, c) {
@@ -80,6 +80,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       const el = document.createElement("button");
       el.className = "pin";
       el.style.borderColor = p.color;
+      el.style.setProperty("--pc", p.color);
       el.setAttribute("aria-label", p.name);
       if (p.badge) { const b = document.createElement("b"); b.textContent = p.badge; el.appendChild(b); }
       el.addEventListener("click", (e) => { e.stopPropagation(); click.current(p.id); });
