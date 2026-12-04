@@ -102,7 +102,7 @@ function UsernameForm({ user, current, onDone }) {
   }
   return (
     <form onSubmit={save} style={{ width: "min(420px,100%)", textAlign: "left" }}>
-      <h2>Pick your mug name</h2>
+      <h2>{current ? "Your username" : "Pick your mug name"}</h2>
       <p className="sub">Friends see this on every rating you make.</p>
       <label htmlFor="un">Username</label>
       <input id="un" className="field" maxLength={20} autoComplete="off" autoCapitalize="none"
