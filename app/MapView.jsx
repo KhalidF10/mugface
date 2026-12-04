@@ -76,7 +76,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
     map.current?.setStyle(STYLE[t]);
   }, [dark]);
 
-  // Face pins, grouped when they'd overlap on screen (48 px), regrouped after every move.
+  // Face pins, grouped when they'd overlap on screen (58 px), regrouped after every move.
   function draw() {
     const m = map.current;
     if (!m) return;
@@ -84,7 +84,7 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
     const groups = [];
     for (const p of pinsRef.current) {
       const pt = m.project([p.lng, p.lat]);
-      const g = groups.find((g) => Math.hypot(g.x - pt.x, g.y - pt.y) < 48);
+      const g = groups.find((g) => Math.hypot(g.x - pt.x, g.y - pt.y) < 58);
       if (g) g.items.push(p); else groups.push({ x: pt.x, y: pt.y, items: [p] });
     }
     markers.current = groups.map((g) => {
