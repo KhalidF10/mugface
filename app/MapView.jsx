@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 // Main engine: MapLibre GL vector map (OpenFreeMap, OpenStreetMap data), recoloured to Mug Face's palette.
 // Fallback: if WebGL is missing or the vector map's style hasn't loaded within 15 s (older phones,
-// in-app browsers, blocked networks), switch to Leaflet with Esri street tiles (English labels). Both free, no key.
+// in-app browsers, blocked networks), switch to Leaflet with a label-free Esri base map. Both free, no key.
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const PALETTE = {
   light: { bg: "#d9ceb8", water: "#b7cccc", green: "#c4cc9c", building: "#d0c5ae", minor: "#f3ecdf", major: "#f7f1e6",
@@ -109,9 +109,9 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       if (!box.current) return;
       const L = mod.default || mod;
       const map = L.map(box.current, { zoomControl: false }).setView([view.lat, view.lng], Math.round(view.zoom));
-      // Esri street tiles: English labels worldwide, no key.
-      const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 19, className: darkRef.current ? "tiles-dark" : "",
+      // Esri light-grey base: no text labels at all (raster maps here can't be switched to English), no key.
+      const tiles = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 16, className: "tiles-clay" + (darkRef.current ? " tiles-dark" : ""),
         attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
       }).addTo(map);
       eng.current = { kind: "leaflet", map, lib: L, tiles, ready: true };

@@ -158,6 +158,8 @@ label { display: block; font-weight: 500; font-size: 13px; color: var(--mute); m
 /* Leaflet fallback map */
 .leaflet-container { background: var(--bg); font: inherit; }
 .pinwrap { background: none; border: 0; display: grid; place-items: center; }
+.tiles-clay { filter: sepia(.35) saturate(1.2) brightness(.97); }
+.tiles-clay.tiles-dark { filter: invert(1) sepia(.35) brightness(.8) contrast(.95); }
 .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) sepia(.15); }
 
 /* Michelin-style meanings */
