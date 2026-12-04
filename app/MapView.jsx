@@ -6,10 +6,10 @@ import { useEffect, useRef } from "react";
 // The base style is recoloured to Mug Face's palette.
 const STYLE = { light: "https://tiles.openfreemap.org/styles/positron", dark: "https://tiles.openfreemap.org/styles/dark" };
 const PALETTE = {
-  light: { bg: "#eeebe3", water: "#d5dfdf", green: "#e1e4d2", building: "#e5e0d5", minor: "#ffffff", major: "#fbf9f3",
-    motor: "#f1d9cf", casing: "#ddd7ca", rail: "#d4cfc3", text: "#6b6a64", halo: "#f6f4ee", border: "#c9c3b6" },
-  dark: { bg: "#161615", water: "#1b2325", green: "#1c2019", building: "#1f1f1d", minor: "#2b2b28", major: "#34332f",
-    motor: "#4a3330", casing: "#111110", rail: "#2a2a27", text: "#9a988f", halo: "#161615", border: "#3a3935" },
+  light: { bg: "#dcd2be", water: "#c6d2cf", green: "#d2d1b3", building: "#d4cab5", minor: "#efe8da", major: "#f4eee2",
+    motor: "#dcb7a1", casing: "#c9bda5", rail: "#c4b8a1", text: "#5f5848", halo: "#e6decd", border: "#b5a990" },
+  dark: { bg: "#1c1915", water: "#19211f", green: "#1f2119", building: "#221f1a", minor: "#2e2a24", major: "#38332c",
+    motor: "#4e3429", casing: "#13110e", rail: "#2e2a24", text: "#a49b8a", halo: "#1c1915", border: "#3e3830" },
 };
 
 function recolor(map, c) {

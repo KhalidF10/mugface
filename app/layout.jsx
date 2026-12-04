@@ -13,7 +13,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f4ee" }, { media: "(prefers-color-scheme: dark)", color: "#141413" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#e6decd" }, { media: "(prefers-color-scheme: dark)", color: "#1a1814" }],
 };
 
 export default function RootLayout({ children }) {

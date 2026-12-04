@@ -1,13 +1,13 @@
-/* Tokyo minimal: paper, sumi ink, vermilion, matcha. Thin lines, quiet surfaces. */
+/* Kyoto clay: warm clay paper, sumi ink, vermilion, matcha. Thin lines, quiet surfaces. */
 :root {
-  --bg: #f6f4ee; --card: #fdfcf8; --ink: #1f1f1c; --mute: #6b6a64; --line: #e2ded3; --soft: #ecE9e1;
-  --red: #e2442f; --gold: #d29a35; --ok: #7e9a4e; --grey: #b5b0a4;
+  --bg: #e6decd; --card: #f1ebdf; --ink: #1f1f1c; --mute: #5f5848; --line: #d3c8b2; --soft: #ddd4c1;
+  --red: #d23f2b; --gold: #c98e2c; --ok: #6f8c42; --grey: #a89d88;
   --shadow: 0 1px 2px rgb(31 31 28 / .06), 0 4px 14px rgb(31 31 28 / .08);
   --top: env(safe-area-inset-top, 0px); --bot: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --attrib-icon: invert(1); --bg: #141413; --card: #1d1d1b; --ink: #f0eee8; --mute: #9a988f;
-    --line: #2f2e2a; --soft: #242421; --grey: #5f5d57; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
+  :root { --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
+    --line: #36322a; --soft: #2a2620; --grey: #5f584c; --red: #e04a33; --gold: #d29a35; --ok: #86a35a; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -64,7 +64,7 @@ h1, h2, h3, .disp { font-family: "Zen Kaku Gothic New", system-ui, sans-serif; f
   border: 1px solid var(--line); border-radius: 99px; font-size: 11px; font-weight: 700; padding: 0 6px; line-height: 18px; }
 
 /* sheets */
-.veil { position: fixed; inset: 0; z-index: 5000; background: rgb(20 20 19 / .35); display: flex;
+.veil { position: fixed; inset: 0; z-index: 5000; background: rgb(26 24 20 / .4); display: flex;
   align-items: flex-end; justify-content: center; backdrop-filter: blur(2px); }
 .sheet { background: var(--card); width: min(560px, 100%); max-height: 88vh; overflow: auto;
   border-radius: 20px 20px 0 0; border: 1px solid var(--line); border-bottom: 0;
