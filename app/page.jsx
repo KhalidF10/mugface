@@ -223,7 +223,7 @@ function AddPlace({ known, onFound }) {
       const p = await r.json();
       if (p.lat == null) setMsg("Couldn't read a location from that link. Open the restaurant's page in Google Maps, then Share → Copy link.");
       else if (!p.name) setNeedName({ ...p, mapsUrl: url });
-      else onFound({ ...p, mapsUrl: url, address: "" });
+      else onFound({ ...p, mapsUrl: url, address: p.address || "" });
     } catch { setMsg("Couldn't open that link. Check your connection."); }
     setBusy(false);
   }
@@ -246,7 +246,7 @@ function AddPlace({ known, onFound }) {
   }, [q]);
 
   if (needName) return (
-    <form onSubmit={(e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) onFound({ ...needName, name: n, address: "",
+    <form onSubmit={(e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) onFound({ ...needName, name: n, address: needName.address || "",
       id: needName.id?.startsWith("n-place-") ? "n-" + slug(n) + needName.id.slice(7) : needName.id }); }}>
       <h2>What's it called?</h2>
       <p className="sub">The link had the location but not the name.</p>
