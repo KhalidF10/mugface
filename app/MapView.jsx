@@ -125,10 +125,13 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       if (box.current) box.current.innerHTML = "";
       startLeaflet(view);
     };
-    if (!hasWebGL()) { fallback(); return () => { dead = true; }; }
+    const forceLite = new URLSearchParams(location.search).get("map") === "lite"; // ?map=lite tests the fallback
+    if (forceLite || !hasWebGL()) { fallback(); return () => { dead = true; }; }
     import("maplibre-gl").then((mod) => {
       if (dead) return;
       const lib = mod.default || mod;
+      // Arabic/Hebrew labels need the right-to-left text plugin (loaded only when such labels appear).
+      try { if (lib.getRTLTextPluginStatus?.() === "unavailable") lib.setRTLTextPlugin("https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js", true); } catch {}
       let m;
       try {
         m = new lib.Map({
