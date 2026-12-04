@@ -97,3 +97,5 @@ label { display: block; font-weight: 800; font-size: 14px; margin: 12px 0 4px; }
 .splash .logo { width: 120px; height: 120px; margin-bottom: 16px; }
 .splash h1 { font-size: 56px; }
 .splash p { color: var(--mute); max-width: 32ch; margin: 10px auto 22px; }
+.splash form p { margin: 4px 0 14px; max-width: none; }
+.splash form h2 { font-size: 34px; }
