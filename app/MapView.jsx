@@ -145,9 +145,10 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       } catch { return fallback(); }
       m.touchZoomRotate.disableRotation();
       eng.current = { kind: "gl", map: m, lib, ready: false };
-      try { window.__mugMap = m; } catch {}
       m.on("style.load", () => recolor(m, PALETTE[darkRef.current ? "dark" : "light"]));
-      m.on("load", () => { clearTimeout(timer); eng.current.ready = true; draw(); });
+      m.on("load", () => { clearTimeout(timer); recolor(m, PALETTE[darkRef.current ? "dark" : "light"]); eng.current.ready = true; draw(); });
+      // Safety net: re-apply colours whenever a style finishes loading (some loads skip style.load timing).
+      m.on("idle", () => { if (m.__painted !== m.getStyle()?.name + darkRef.current) { recolor(m, PALETTE[darkRef.current ? "dark" : "light"]); m.__painted = m.getStyle()?.name + darkRef.current; } });
       m.on("moveend", draw);
       m.on("resize", draw);
       timer = setTimeout(() => { if (!eng.current?.ready) fallback(); }, 8000);
