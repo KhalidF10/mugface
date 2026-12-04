@@ -70,8 +70,6 @@ h1, h2, h3, .disp { font-family: "Zen Kaku Gothic New", system-ui, sans-serif; f
 /* avatars */
 .ava { display: inline-block; flex: none; border-radius: 50%; background: center/cover no-repeat; box-shadow: 0 0 0 1px var(--line); }
 .ava.ini { display: inline-grid; place-items: center; background: var(--soft); color: var(--ink); font-weight: 700; }
-.me { margin-left: auto; padding: 0; border: 0; background: none; border-radius: 50%; min-height: 0; line-height: 0; }
-.me .ava { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--line); }
 
 /* feed + bottom buttons */
 .listBtn .cnt { color: var(--mute); margin-left: 4px; }

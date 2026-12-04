@@ -91,8 +91,6 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
       el.className = "pin" + (g.items.length > 1 ? " cluster" : "");
       el.style.borderColor = g.items.length > 1 ? "var(--ink)" : top.color;
       el.style.setProperty("--pc", g.items.length > 1 ? "var(--ink)" : top.color);
-      if (top.face) el.style.backgroundImage = `url("${top.face}")`;
-      else if (top.initial) { el.classList.add("ini"); el.textContent = top.initial; }
       el.setAttribute("aria-label", g.items.length > 1 ? g.items.length + " places" : top.name);
       const label = g.items.length > 1 ? String(g.items.length) : top.badge;
       if (label) { const b = document.createElement("b"); b.textContent = label; el.appendChild(b); }

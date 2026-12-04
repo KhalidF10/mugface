@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import {
-  collection, doc, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp,
+  collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp,
 } from "firebase/firestore";
 import { auth, db, google, configured } from "../lib/firebase";
 import { slug } from "../lib/gmaps";
@@ -19,28 +19,15 @@ const Mugs = ({ n, className = "" }) => (
 );
 const ringColor = (s) => (!s ? "var(--grey)" : s >= 2.5 ? "var(--ok)" : s >= 1.5 ? "var(--gold)" : "var(--red)");
 const round1 = (x) => Math.round(x * 10) / 10;
-const FACE_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
-const faceOf = (u) => (u && typeof u.face === "string" && FACE_RE.test(u.face) ? u.face : null);
 const ago = (t) => {
   const s = Math.max(1, (Date.now() - (t?.seconds ? t.seconds * 1000 : Date.now())) / 1000);
   return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago";
 };
-function Avatar({ u, size = 32 }) {
-  const f = faceOf(u);
-  return f
-    ? <span className="ava" style={{ width: size, height: size, backgroundImage: `url("${f}")` }} />
-    : <span className="ava ini" style={{ width: size, height: size, fontSize: size * 0.42 }}>{(u?.username || "?")[0].toUpperCase()}</span>;
+// Every face in the app is the one Mug Face.
+function Avatar({ size = 32 }) {
+  return <span className="ava" style={{ width: size, height: size, backgroundImage: "url(/face.jpg)" }} />;
 }
 
-// Square-crop an image file to a small JPEG data URL (stored in Firestore, ~10 KB).
-async function fileToFace(file) {
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-  const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
-  c.width = c.height = 192;
-  c.getContext("2d").drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2.4, s, s, 0, 0, 192, 192);
-  URL.revokeObjectURL(img.src);
-  return c.toDataURL("image/jpeg", 0.8);
-}
 
 export default function Home() {
   const [user, setUser] = useState(undefined);
@@ -173,10 +160,8 @@ function MugApp({ user, profile }) {
   const pins = useMemo(() => visible.map((p) => {
     const s = score(p.id);
     const rs = byPlace[p.id] || [];
-    const who = sel !== "all" && sel !== "want" ? sel : rs[0]?.uid; // latest rater, or the filtered friend
-    const u = users[who];
     return { id: p.id, name: p.name, lat: p.lat, lng: p.lng, color: ringColor(s), badge: s ? String(round1(s)) : "",
-      face: who ? faceOf(u) : null, initial: who ? (u?.username || "?")[0].toUpperCase() : "", n: rs.length };
+      n: rs.length };
   }), [places, ratings, sel, wants, users]);
 
   return (
@@ -184,7 +169,7 @@ function MugApp({ user, profile }) {
       <header className="top">
         <img className="logo mug" src="/face.jpg" alt="" />
         <h1>Mug Face</h1>
-        <button className="me" aria-label="Your profile" onClick={() => setSheet("me")}><Avatar u={profile} size={36} /></button>
+        <button className="me" aria-label="Your profile" onClick={() => setSheet("me")}>@{profile.username}</button>
       </header>
       <nav className="chips" aria-label="Whose ratings">
         {[["all", "Everyone"], ...(iRated ? [[user.uid, "Mine"]] : []), ["want", "Want to go"], ...raters.map(([id]) => [id, uname(id)])].map(([k, l]) => (
@@ -244,7 +229,6 @@ function MugApp({ user, profile }) {
 
       {sheet === "me" && (
         <Sheet onClose={() => setSheet(null)}>
-          <FaceForm user={user} profile={profile} />
           <UsernameForm user={user} current={profile.username} onDone={() => setSheet(null)} />
           <div className="row"><button className="btn ghost" onClick={() => signOut(auth)}>Sign out</button></div>
         </Sheet>
@@ -254,32 +238,6 @@ function MugApp({ user, profile }) {
         <PlaceSheet key={open.id} start={open} known={places[open.id]} reviews={byPlace[open.id] || []}
           user={user} uname={uname} users={users} wanted={!!wants[open.id]} onClose={() => setOpen(null)} />
       )}
-    </div>
-  );
-}
-
-function FaceForm({ user, profile }) {
-  const [msg, setMsg] = useState("");
-  async function pick(e) {
-    const f = e.target.files?.[0]; e.target.value = "";
-    if (!f) return;
-    setMsg("Saving…");
-    try {
-      const face = await fileToFace(f);
-      await updateDoc(doc(db, "users", user.uid), { face, updatedAt: serverTimestamp() });
-      setMsg("Saved ✓");
-    } catch { setMsg("Couldn't use that photo. Try another one."); }
-  }
-  return (
-    <div className="faceform">
-      <Avatar u={profile} size={84} />
-      <div>
-        <h2>Your mug</h2>
-        <p className="sub">Your face marks the places you rate. Use a close-up selfie.</p>
-        <label className="btn pri upl">{faceOf(profile) ? "Change photo" : "Add your face"}
-          <input type="file" accept="image/*" onChange={pick} hidden /></label>
-        <div className={msg.startsWith("Saved") ? "ok" : "err"}>{msg}</div>
-      </div>
     </div>
   );
 }
