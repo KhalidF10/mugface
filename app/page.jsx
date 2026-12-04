@@ -11,7 +11,6 @@ import { slug } from "../lib/gmaps";
 
 const MapView = dynamic(() => import("./MapView"), { ssr: false });
 
-const LABEL = { 1: "Meh", 2: "Decent", 3: "Must go" };
 
 const Mugs = ({ n, className = "" }) => (
   <span className={"mugs " + className} aria-label={`${n} of 3 mugs`}>
@@ -386,8 +385,8 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
             <label>Tap your mugs</label>
             <div className="pick">
               {[1, 2, 3].map((m) => (
-                <button type="button" key={m} aria-pressed={mugs === m} disabled={busy} onClick={() => { setMugs(m); save(m); }}>
-                  <Mugs n={m} />{LABEL[m]}
+                <button type="button" key={m} aria-label={`${m} mug${m > 1 ? "s" : ""}`} aria-pressed={mugs === m} disabled={busy} onClick={() => { setMugs(m); save(m); }}>
+                  <Mugs n={m} />
                 </button>
               ))}
             </div>
