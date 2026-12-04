@@ -34,6 +34,12 @@ function recolor(map, c) {
       else if (/highway|road|path|minor|aeroway/.test(id)) set(id, "line-color", c.minor);
     } else if (l.type === "symbol") {
       set(id, "text-color", c.text); set(id, "text-halo-color", c.halo);
+      // English-only labels: English name, else the Latin transliteration (never the Arabic script).
+      try {
+        const tf = map.getLayoutProperty(id, "text-field");
+        if (tf && JSON.stringify(tf).includes("name"))
+          map.setLayoutProperty(id, "text-field", ["coalesce", ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ""]);
+      } catch {}
     }
   }
 }
@@ -130,8 +136,6 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
     import("maplibre-gl").then((mod) => {
       if (dead) return;
       const lib = mod.default || mod;
-      // Arabic/Hebrew labels need the right-to-left text plugin (loaded only when such labels appear).
-      try { if (lib.getRTLTextPluginStatus?.() === "unavailable") lib.setRTLTextPlugin("https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js", true); } catch {}
       let m;
       try {
         m = new lib.Map({
