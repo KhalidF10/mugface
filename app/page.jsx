@@ -152,11 +152,23 @@ function MugApp({ user, profile }) {
     const t = [sp.get("url"), sp.get("text"), sp.get("title")].filter(Boolean).join(" ");
     if (/https?:\/\//.test(t)) { setShared(t); setSheet("add"); history.replaceState(null, "", "/"); }
   }, []);
-  const [dark, setDark] = useState(false);
+  // Night mode: follows the phone until the moon/sun button is tapped; the choice is remembered.
+  const [sysDark, setSysDark] = useState(false);
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem("mf-theme") || ""; } catch { return ""; } });
   useEffect(() => {
-    const mq = matchMedia("(prefers-color-scheme: dark)"); setDark(mq.matches);
-    const f = (e) => setDark(e.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f);
+    const mq = matchMedia("(prefers-color-scheme: dark)"); setSysDark(mq.matches);
+    const f = (e) => setSysDark(e.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f);
   }, []);
+  const dark = mode ? mode === "dark" : sysDark;
+  useEffect(() => {
+    if (mode) document.documentElement.dataset.theme = mode; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+    const m = document.createElement("meta"); m.name = "theme-color"; m.content = dark ? "#1a1814" : "#e6decd"; document.head.appendChild(m);
+  }, [mode, dark]);
+  function toggleTheme() {
+    const next = dark ? "light" : "dark"; setMode(next);
+    try { localStorage.setItem("mf-theme", next); } catch {}
+  }
   const pins = useMemo(() => visible.map((p) => {
     const s = score(p.id);
     const rs = byPlace[p.id] || [];
@@ -169,6 +181,11 @@ function MugApp({ user, profile }) {
       <header className="top">
         <img className="logo mug" src="/face.jpg" alt="" />
         <h1>Mug Face</h1>
+        <button className="theme" aria-label={dark ? "Switch to day mode" : "Switch to night mode"} onClick={toggleTheme}>
+          {dark
+            ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></svg>
+            : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" /></svg>}
+        </button>
         <button className="me" aria-label="Your profile" onClick={() => setSheet("me")}>@{profile.username}</button>
       </header>
       <nav className="chips" aria-label="Whose ratings">

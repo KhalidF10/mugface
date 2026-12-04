@@ -5,8 +5,11 @@
   --shadow: 0 1px 2px rgb(31 31 28 / .06), 0 4px 14px rgb(31 31 28 / .08);
   --top: env(safe-area-inset-top, 0px); --bot: env(safe-area-inset-bottom, 0px);
 }
+/* Night: follows the phone unless the moon/sun button picked a mode (data-theme on <html>). */
+:root[data-theme="dark"] { color-scheme: dark; --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
+    --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
 @media (prefers-color-scheme: dark) {
-  :root { --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
+  :root:not([data-theme="light"]) { color-scheme: dark; --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
     --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -26,6 +29,10 @@ h1, h2, h3, .disp { font-family: "Zen Kaku Gothic New", system-ui, sans-serif; f
 .top h1 { font-size: 22px; }
 .top h1::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-left: 4px; vertical-align: 2px; }
 .logo { width: 34px; height: 34px; }
+.theme { margin-left: auto; width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); border-radius: 50%; padding: 0; }
+.theme svg { width: 18px; height: 18px; }
+.theme + .me { margin-left: 0; }
 .me { margin-left: auto; border: 1px solid var(--line); background: var(--card); border-radius: 99px;
   padding: 6px 14px; font-weight: 500; font-size: 14px; min-height: 38px; white-space: nowrap; }
 
