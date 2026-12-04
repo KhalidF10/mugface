@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
+    // One profile per person. The username must be claimed in /usernames by the same person.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.username is string
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid;
+
+      // "Want to go" list
+      match /wants/{placeId} {
+        allow read: if signedIn();
+        allow write: if signedIn() && me() == uid;
+      }
+    }
+
+    // Username claims: first come, first served. A taken name can't be overwritten.
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_.]{2,20}$')
+        && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // Restaurants, keyed by Google place id. Anyone signed in can add; nobody can edit.
+    match /places/{placeId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.addedBy == me()
+        && request.resource.data.name is string
+        && request.resource.data.lat is number
+        && request.resource.data.lng is number;
+    }
+
+    // One rating per person per place: id = placeId_uid
+    match /ratings/{ratingId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.uid == me()
+        && ratingId == request.resource.data.placeId + '_' + me()
+        && request.resource.data.mugs in [1, 2, 3];
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+  }
+}
