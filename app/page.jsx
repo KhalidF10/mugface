@@ -27,7 +27,11 @@ export default function Home() {
   useEffect(() => (auth ? onAuthStateChanged(auth, setUser) : setUser(null)), []);
   useEffect(() => {
     if (!user) { setProfile(user === null ? null : undefined); return; }
-    return onSnapshot(doc(db, "users", user.uid), (s) => setProfile(s.exists() ? s.data() : null));
+    // Don't show "pick a username" from an empty local cache: wait for the server.
+    return onSnapshot(doc(db, "users", user.uid), { includeMetadataChanges: true }, (s) => {
+      if (s.exists()) setProfile(s.data());
+      else if (!s.metadata.fromCache) setProfile(null);
+    });
   }, [user]);
 
   if (!configured) return <Splash text="Almost there: add the Firebase keys in Vercel (see SETUP.md), then redeploy." />;
