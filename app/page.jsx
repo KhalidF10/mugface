@@ -17,7 +17,9 @@ const Mugs = ({ n, className = "" }) => (
     {[1, 2, 3].map((i) => <span key={i} className={"mug" + (i <= Math.round(n) ? "" : " off")} />)}
   </span>
 );
-const ringColor = (s) => (!s ? "var(--grey)" : s >= 2.5 ? "var(--ok)" : s >= 1.5 ? "var(--gold)" : "var(--red)");
+// Michelin-style scale: every mug is a recommendation; colours deepen from 1 to 3.
+const MEANING = { 1: "Go if you're nearby", 2: "Drive there for it", 3: "Travel for it" };
+const ringColor = (s) => (!s ? "var(--grey)" : s >= 2.5 ? "var(--m3)" : s >= 1.5 ? "var(--m2)" : "var(--m1)");
 const round1 = (x) => Math.round(x * 10) / 10;
 const ago = (t) => {
   const s = Math.max(1, (Date.now() - (t?.seconds ? t.seconds * 1000 : Date.now())) / 1000);
@@ -234,8 +236,8 @@ function MugApp({ user, profile }) {
             {feed.length ? feed.map((r) => (
               <button key={r.placeId + r.uid} className="fi" onClick={() => { setSheet(null); setOpen(places[r.placeId]); setFly({ lat: places[r.placeId].lat, lng: places[r.placeId].lng, zoom: 15.5 }); }}>
                 <Avatar u={users[r.uid]} size={40} />
-                <span className="ft"><b>{r.uid === user.uid ? "You" : uname(r.uid)}</b> rated <b>{places[r.placeId].name}</b>
-                  <small>{ago(r.updatedAt)}{r.dish ? " · order: " + r.dish : ""}</small>
+                <span className="ft"><b>{places[r.placeId].name}</b>: {MEANING[r.mugs]}
+                  <small>{r.uid === user.uid ? "You" : uname(r.uid)} · {ago(r.updatedAt)}{r.dish ? " · order: " + r.dish : ""}</small>
                   {r.note && <em>“{r.note}”</em>}</span>
                 <Mugs n={r.mugs} />
               </button>
@@ -439,15 +441,16 @@ function PlaceSheet({ start, known, reviews, user, uname, users, wanted, onClose
             href={/^https:\/\//.test(p.mapsUrl || "") ? p.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " " + p.lat + "," + p.lng)}`}>
             Open in Google Maps</a></p>
           {reviews.length ? (
-            <><Mugs n={a} className="big" /><p className="sub">{round1(a)} mugs from {reviews.length} {reviews.length > 1 ? "friends" : "friend"}</p></>
+            <><Mugs n={a} className="big" /><p className="sub"><b className="verdict">{MEANING[Math.round(a)]}</b> · {round1(a)} mugs from {reviews.length} {reviews.length > 1 ? "friends" : "friend"}</p></>
           ) : <p className="sub">Nobody has rated this yet. Be first.</p>}
 
           <form onSubmit={(e) => { e.preventDefault(); save(mugs, true); }}>
             <label>Tap your mugs</label>
             <div className="pick">
               {[1, 2, 3].map((m) => (
-                <button type="button" key={m} aria-label={`${m} mug${m > 1 ? "s" : ""}`} aria-pressed={mugs === m} disabled={busy} onClick={() => { setMugs(m); save(m); }}>
+                <button type="button" key={m} aria-label={`${m} mug${m > 1 ? "s" : ""}: ${MEANING[m]}`} aria-pressed={mugs === m} disabled={busy} onClick={() => { setMugs(m); save(m); }}>
                   <Mugs n={m} />
+                  <span className="mean">{MEANING[m]}</span>
                 </button>
               ))}
             </div>

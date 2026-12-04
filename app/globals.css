@@ -1,16 +1,16 @@
 /* Kyoto clay: warm clay paper, sumi ink, vermilion, matcha. Thin lines, quiet surfaces. */
 :root {
   --bg: #e6decd; --card: #f1ebdf; --ink: #1f1f1c; --mute: #5f5848; --line: #d3c8b2; --soft: #ddd4c1;
-  --red: #d23f2b; --gold: #d4952a; --ok: #4f8a34; --grey: #9a8f7a; --head: #eee7d9;
+  --red: #d23f2b; --gold: #d4952a; --ok: #4f8a34; --grey: #9a8f7a; --head: #eee7d9; --m1: #d9a441; --m2: #d9772f; --m3: #c0392b;
   --shadow: 0 1px 2px rgb(31 31 28 / .06), 0 4px 14px rgb(31 31 28 / .08);
   --top: env(safe-area-inset-top, 0px); --bot: env(safe-area-inset-bottom, 0px);
 }
 /* Night: follows the phone unless the moon/sun button picked a mode (data-theme on <html>). */
 :root[data-theme="dark"] { color-scheme: dark; --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
-    --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
+    --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --m1: #e0b04f; --m2: #e58a3e; --m3: #e6503a; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { color-scheme: dark; --attrib-icon: invert(1); --bg: #1a1814; --card: #24211c; --ink: #eee7da; --mute: #a49b8a;
-    --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
+    --line: #36322a; --soft: #2a2620; --grey: #6e665a; --red: #e65038; --gold: #e0a33a; --ok: #7fb04f; --head: #211e19; --m1: #e0b04f; --m2: #e58a3e; --m3: #e6503a; --shadow: 0 1px 2px rgb(0 0 0 / .4), 0 6px 18px rgb(0 0 0 / .35); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -159,3 +159,8 @@ label { display: block; font-weight: 500; font-size: 13px; color: var(--mute); m
 .leaflet-container { background: var(--bg); font: inherit; }
 .pinwrap { background: none; border: 0; display: grid; place-items: center; }
 .tiles-dark { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) sepia(.15); }
+
+/* Michelin-style meanings */
+.pick .mean { font-size: 12px; line-height: 1.25; color: var(--mute); text-align: center; padding: 0 4px; }
+.pick button[aria-pressed="true"] .mean { color: var(--ink); font-weight: 700; }
+.verdict { color: var(--ink); font-weight: 700; }
