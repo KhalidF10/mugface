@@ -2,15 +2,17 @@
   "name": "mugface",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start"
   },
   "dependencies": {
-    "@vis.gl/react-google-maps": "1.10.2",
     "firebase": "13.4.0",
+    "leaflet": "1.9.4",
     "next": "16.5.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"

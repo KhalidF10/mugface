@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { APIProvider, Map, AdvancedMarker, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import dynamic from "next/dynamic";
 import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import {
   collection, doc, onSnapshot, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp,
 } from "firebase/firestore";
 import { auth, db, google, configured } from "../lib/firebase";
+import { slug } from "../lib/gmaps";
 
-const MAPS_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || "";
-const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAP_ID || "DEMO_MAP_ID";
-const RIYADH = { lat: 24.7136, lng: 46.6753 };
+const MapView = dynamic(() => import("./MapView"), { ssr: false });
+
 const LABEL = { 1: "Meh", 2: "Decent", 3: "Must go" };
-const FIELDS = ["displayName", "formattedAddress", "location"];
 
 const Mugs = ({ n, className = "" }) => (
   <span className={"mugs " + className} aria-label={`${n} of 3 mugs`}>
@@ -38,11 +37,7 @@ export default function Home() {
     <button className="btn pri" onClick={() => signInWithPopup(auth, google).catch(() => {})}>Sign in with Google</button>} />;
   if (!profile?.username) return <div className="splash"><UsernameForm user={user} /></div>;
 
-  return (
-    <APIProvider apiKey={MAPS_KEY} libraries={["places", "marker"]}>
-      <MugApp user={user} profile={profile} />
-    </APIProvider>
-  );
+  return <MugApp user={user} profile={profile} />;
 }
 
 function Splash({ text, action }) {
@@ -128,6 +123,16 @@ function MugApp({ user, profile }) {
     sel === "all" ? true : sel === "want" ? wants[p.id] : (byPlace[p.id] || []).some((r) => r.uid === sel));
   const raters = Object.entries(users).filter(([id, u]) => u.username && ratings.some((r) => r.uid === id));
   const uname = (id) => (users[id]?.username ? "@" + users[id].username : "@someone");
+  const [fly, setFly] = useState(null);
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)"); setDark(mq.matches);
+    const f = (e) => setDark(e.matches); mq.addEventListener("change", f); return () => mq.removeEventListener("change", f);
+  }, []);
+  const pins = useMemo(() => visible.map((p) => {
+    const s = score(p.id);
+    return { id: p.id, name: p.name, lat: p.lat, lng: p.lng, color: ringColor(s), badge: s ? String(round1(s)) : "" };
+  }), [places, ratings, sel, wants]);
 
   return (
     <div className="app">
@@ -136,32 +141,17 @@ function MugApp({ user, profile }) {
         <h1>Mug Face</h1>
         <button className="me" onClick={() => setSheet("me")}>@{profile.username}</button>
       </header>
-      <div>
-        <PlaceSearch onPick={setOpen} />
-        <nav className="chips" aria-label="Whose ratings">
-          {[["all", "Everyone"], ["want", "Want to go"], ...raters.map(([id]) => [id, uname(id)])].map(([k, l]) => (
-            <button key={k} className="chip" aria-pressed={sel === k} onClick={() => setSel(k)}>{l}</button>
-          ))}
-        </nav>
-      </div>
+      <nav className="chips" aria-label="Whose ratings">
+        {[["all", "Everyone"], ["want", "Want to go"], ...raters.map(([id]) => [id, uname(id)])].map(([k, l]) => (
+          <button key={k} className="chip" aria-pressed={sel === k} onClick={() => setSel(k)}>{l}</button>
+        ))}
+      </nav>
       <section className="stage">
-        <div className="map">
-          <Map defaultCenter={RIYADH} defaultZoom={11} mapId={MAP_ID} gestureHandling="greedy"
-            disableDefaultUI clickableIcons onClick={(e) => {
-              if (e.detail.placeId) { e.stop(); setOpen({ id: e.detail.placeId, fetch: true }); }
-            }}>
-            {visible.map((p) => {
-              const s = score(p.id);
-              return (
-                <AdvancedMarker key={p.id} position={{ lat: p.lat, lng: p.lng }} onClick={() => setOpen(p)} title={p.name}>
-                  <div className="pin" style={{ borderColor: ringColor(s) }}>{s ? <b>{round1(s)}</b> : null}</div>
-                </AdvancedMarker>
-              );
-            })}
-          </Map>
-        </div>
-        <button className="float listBtn" onClick={() => setSheet("list")}>Ranked list ({visible.length})</button>
-        <LocateButton />
+        <MapView pins={pins} dark={dark} flyTo={fly} onPinClick={(id) => places[id] && setOpen(places[id])} />
+        <button className="float addBtn" onClick={() => setSheet("add")}>+ Add a place</button>
+        <button className="float listBtn" onClick={() => setSheet("list")}>Ranked ({visible.length})</button>
+        <button className="float locBtn" aria-label="Show my location" onClick={() =>
+          navigator.geolocation?.getCurrentPosition((g) => setFly({ lat: g.coords.latitude, lng: g.coords.longitude, zoom: 14 }))}>Near me</button>
       </section>
 
       {sheet === "list" && (
@@ -179,6 +169,12 @@ function MugApp({ user, profile }) {
                 </button>
               )) : <div className="empty">Nothing here yet. Search for a restaurant, or tap one on the map.</div>}
           </div>
+        </Sheet>
+      )}
+
+      {sheet === "add" && (
+        <Sheet onClose={() => setSheet(null)}>
+          <AddPlace known={places} onFound={(p) => { setSheet(null); setFly({ lat: p.lat, lng: p.lng, zoom: 16 }); setOpen(places[p.id] || p); }} />
         </Sheet>
       )}
 
@@ -209,70 +205,85 @@ function Sheet({ children, onClose }) {
   );
 }
 
-function PlaceSearch({ onPick }) {
-  const map = useMap();
-  const lib = useMapsLibrary("places");
+function AddPlace({ known, onFound }) {
+  const [link, setLink] = useState("");
   const [q, setQ] = useState("");
-  const [sugs, setSugs] = useState([]);
-  const token = useRef(null);
+  const [hits, setHits] = useState([]);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [needName, setNeedName] = useState(null);
 
-  useEffect(() => {
-    if (!lib || q.trim().length < 2) { setSugs([]); return; }
-    token.current ||= new lib.AutocompleteSessionToken();
-    const t = setTimeout(async () => {
-      try {
-        const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-          input: q, sessionToken: token.current,
-          includedPrimaryTypes: ["restaurant", "cafe", "bakery", "meal_takeaway", "coffee_shop"],
-          ...(map ? { locationBias: map.getCenter() } : {}),
-        });
-        setSugs(suggestions.filter((s) => s.placePrediction).slice(0, 6));
-      } catch { setSugs([]); }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, lib, map]);
-
-  async function pick(s) {
-    const place = s.placePrediction.toPlace();
-    await place.fetchFields({ fields: FIELDS });
-    token.current = null; setQ(""); setSugs([]);
-    const p = { id: place.id, name: place.displayName, address: place.formattedAddress,
-      lat: place.location.lat(), lng: place.location.lng() };
-    map?.panTo({ lat: p.lat, lng: p.lng }); map?.setZoom(16);
-    onPick(p);
+  async function fromLink(e) {
+    e.preventDefault();
+    const url = (link.match(/https?:\/\/\S+/) || [])[0];
+    if (!url) return setMsg("Paste the link from Google Maps → Share.");
+    setBusy(true); setMsg("");
+    try {
+      const r = await fetch("/api/resolve?url=" + encodeURIComponent(url));
+      const p = await r.json();
+      if (p.lat == null) setMsg("Couldn't read a location from that link. Open the restaurant's page in Google Maps, then Share → Copy link.");
+      else if (!p.name) setNeedName({ ...p, mapsUrl: url });
+      else onFound({ ...p, mapsUrl: url, address: "" });
+    } catch { setMsg("Couldn't open that link. Check your connection."); }
+    setBusy(false);
   }
 
-  return (
-    <div className="search">
-      <input type="search" placeholder="Search any restaurant, anywhere" value={q}
-        onChange={(e) => setQ(e.target.value)} aria-label="Search restaurants" />
-      {sugs.length > 0 && (
-        <div className="sugs">
-          {sugs.map((s) => (
-            <button key={s.placePrediction.placeId} onClick={() => pick(s)}>
-              {s.placePrediction.mainText?.toString() || s.placePrediction.text.toString()}
-              <small>{s.placePrediction.secondaryText?.toString()}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
+  useEffect(() => {
+    if (q.trim().length < 3) { setHits([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch("https://photon.komoot.io/api/?limit=8&lang=en&lat=24.71&lon=46.67&osm_tag=amenity:restaurant&osm_tag=amenity:cafe&osm_tag=amenity:fast_food&q=" + encodeURIComponent(q));
+        const j = await r.json();
+        setHits((j.features || []).map((f) => ({
+          id: "osm-" + f.properties.osm_type + f.properties.osm_id,
+          name: f.properties.name,
+          address: [f.properties.street, f.properties.district || f.properties.locality, f.properties.city, f.properties.country].filter(Boolean).join(", "),
+          lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+        })).filter((h) => h.name));
+      } catch { setHits([]); }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
 
-function LocateButton() {
-  const map = useMap();
+  if (needName) return (
+    <form onSubmit={(e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) onFound({ ...needName, name: n, address: "",
+      id: needName.id?.startsWith("n-place-") ? "n-" + slug(n) + needName.id.slice(7) : needName.id }); }}>
+      <h2>What's it called?</h2>
+      <p className="sub">The link had the location but not the name.</p>
+      <input name="n" className="field" maxLength={60} autoFocus placeholder="Restaurant name" />
+      <div className="row"><button className="btn pri">Continue</button></div>
+    </form>
+  );
+
   return (
-    <button className="float locBtn" aria-label="Show my location" onClick={() =>
-      navigator.geolocation?.getCurrentPosition((p) => {
-        map?.panTo({ lat: p.coords.latitude, lng: p.coords.longitude }); map?.setZoom(14);
-      })}>📍 Near me</button>
+    <>
+      <h2>Add a place</h2>
+      <form onSubmit={fromLink}>
+        <label htmlFor="lnk">Paste a Google Maps link</label>
+        <p className="sub" style={{ margin: "0 0 6px" }}>In Google Maps: open the restaurant → Share → Copy link.</p>
+        <input id="lnk" className="field" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={link} onChange={(e) => setLink(e.target.value)} />
+        <div className="err">{msg}</div>
+        <div className="row" style={{ marginTop: 4 }}>
+          <button className="btn pri" disabled={busy}>{busy ? "Reading link…" : "Add from link"}</button>
+          <button type="button" className="btn" onClick={async () => { try { setLink(await navigator.clipboard.readText()); } catch {} }}>Paste</button>
+        </div>
+      </form>
+      <label htmlFor="srch" style={{ marginTop: 22 }}>Or search (OpenStreetMap)</label>
+      <input id="srch" className="field" type="search" placeholder="Restaurant name" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="list" style={{ marginTop: 10 }}>
+        {hits.map((h) => (
+          <button key={h.id} className="tk" onClick={() => onFound(h)}>
+            <span className="rk">+</span><h3>{h.name}</h3><span className="meta">{h.address}</span>
+          </button>
+        ))}
+        {q.trim().length >= 3 && !hits.length && <p className="sub">No matches. The Google Maps link works for any place.</p>}
+      </div>
+    </>
   );
 }
 
 function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
-  const lib = useMapsLibrary("places");
-  const [p, setP] = useState(known || (start.fetch ? null : start));
+  const p = known || start;
   const mine = reviews.find((r) => r.uid === user.uid);
   const [mugs, setMugs] = useState(mine?.mugs || 0);
   const [dish, setDish] = useState(mine?.dish || "");
@@ -280,21 +291,12 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (p || !lib) return;
-    const place = new lib.Place({ id: start.id });
-    place.fetchFields({ fields: FIELDS }).then(() => setP({
-      id: place.id, name: place.displayName, address: place.formattedAddress,
-      lat: place.location.lat(), lng: place.location.lng(),
-    })).catch(() => setErr("Couldn't load this place."));
-  }, [p, lib, start.id]);
-
   async function ensurePlace() {
     if (known) return;
     const ref = doc(db, "places", p.id);
     if (!(await getDoc(ref)).exists())
-      await setDoc(ref, { name: p.name, address: p.address || "", lat: p.lat, lng: p.lng,
-        addedBy: user.uid, createdAt: serverTimestamp() });
+      await setDoc(ref, { name: p.name.slice(0, 80), address: (p.address || "").slice(0, 160), lat: p.lat, lng: p.lng,
+        mapsUrl: /^https:\/\//.test(p.mapsUrl || "") ? p.mapsUrl : "", addedBy: user.uid, createdAt: serverTimestamp() });
   }
   async function save(e) {
     e.preventDefault();
@@ -326,11 +328,11 @@ function PlaceSheet({ start, known, reviews, user, uname, wanted, onClose }) {
   const a = reviews.length ? reviews.reduce((s, r) => s + r.mugs, 0) / reviews.length : 0;
   return (
     <Sheet onClose={onClose}>
-      {!p ? <p className="sub">{err || "Loading…"}</p> : (
+      {(
         <>
           <h2>{p.name}</h2>
-          <p className="sub">{p.address} · <a target="_blank" rel="noopener noreferrer"
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${encodeURIComponent(p.id)}`}>
+          <p className="sub">{p.address ? p.address + " · " : ""}<a target="_blank" rel="noopener noreferrer"
+            href={/^https:\/\//.test(p.mapsUrl || "") ? p.mapsUrl : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " " + p.lat + "," + p.lng)}`}>
             Open in Google Maps</a></p>
           {reviews.length ? (
             <><Mugs n={a} className="big" /><p className="sub">{round1(a)} mugs from {reviews.length} {reviews.length > 1 ? "friends" : "friend"}</p></>
