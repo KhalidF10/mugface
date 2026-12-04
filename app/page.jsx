@@ -17,7 +17,7 @@ const Mugs = ({ n, className = "" }) => (
     {[1, 2, 3].map((i) => <span key={i} className={"mug" + (i <= Math.round(n) ? "" : " off")} />)}
   </span>
 );
-const ringColor = (s) => (!s ? "#9b8b7c" : s >= 2.5 ? "var(--ok)" : s >= 1.5 ? "var(--gold)" : "var(--red)");
+const ringColor = (s) => (!s ? "var(--grey)" : s >= 2.5 ? "var(--ok)" : s >= 1.5 ? "var(--gold)" : "var(--red)");
 const round1 = (x) => Math.round(x * 10) / 10;
 
 export default function Home() {

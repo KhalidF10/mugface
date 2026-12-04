@@ -5,8 +5,8 @@ export default function manifest() {
     description: "Rate restaurants with your friends, out of three mugs.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f4ead8",
-    theme_color: "#e2462a",
+    background_color: "#f6f4ee",
+    theme_color: "#f6f4ee",
     share_target: { action: "/", method: "GET", params: { title: "title", text: "text", url: "url" } },
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png" },

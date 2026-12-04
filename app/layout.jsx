@@ -5,7 +5,7 @@ export const metadata = {
   title: "Mug Face",
   description: "Rate restaurants with your friends, out of three mugs.",
   icons: { icon: "/icon-192.png", apple: "/icon-180.png" },
-  appleWebApp: { capable: true, title: "Mug Face", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Mug Face", statusBarStyle: "default" },
 };
 
 export const viewport = {
@@ -13,7 +13,7 @@ export const viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
-  themeColor: "#e2462a",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f4ee" }, { media: "(prefers-color-scheme: dark)", color: "#141413" }],
 };
 
 export default function RootLayout({ children }) {
@@ -23,7 +23,7 @@ export default function RootLayout({ children }) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap"
         />
       </head>
       <body>{children}</body>
