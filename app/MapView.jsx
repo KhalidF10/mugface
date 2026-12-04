@@ -52,6 +52,8 @@ export default function MapView({ pins, onPinClick, flyTo, dark }) {
     import("maplibre-gl").then((mod) => {
       if (dead || map.current) return;
       lib.current = mod.default || mod;
+      // The bundler can't package MapLibre's worker; it's copied to /public at build time.
+      try { lib.current.setWorkerUrl("/maplibre-gl-worker.mjs"); } catch {}
       const m = new lib.current.Map({
         container: box.current, style: STYLE[theme.current], center: [46.6753, 24.7136], zoom: 10.5,
         attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false,
