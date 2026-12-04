@@ -247,10 +247,16 @@ function AddPlace({ onFound, initialLink = "" }) {
     navigator.geolocation.getCurrentPosition(async (g) => {
       const { latitude: la, longitude: lo } = g.coords;
       try {
-        const r = await fetch(`/api/nearby?lat=${la}&lng=${lo}`);
+        const r = await fetch(`https://photon.komoot.io/reverse?lat=${la}&lon=${lo}&limit=20&radius=0.4&lang=en` +
+          "&osm_tag=amenity:restaurant&osm_tag=amenity:cafe&osm_tag=amenity:fast_food&osm_tag=amenity:ice_cream");
         const j = await r.json();
-        if (!j.places) throw new Error();
-        setNear(j.places.map((p) => ({ ...p, m: dist(la, lo, p.lat, p.lng) })).sort((a, b) => a.m - b.m).slice(0, 15));
+        const seen = new Set();
+        setNear((j.features || []).map((f) => ({
+          id: "osm-" + f.properties.osm_type + f.properties.osm_id, name: f.properties.name,
+          lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+          address: [f.properties.street, f.properties.district].filter(Boolean).join(", "),
+        })).filter((p) => p.name && !seen.has(p.id) && seen.add(p.id))
+          .map((p) => ({ ...p, m: dist(la, lo, p.lat, p.lng) })).sort((a, b) => a.m - b.m).slice(0, 15));
       } catch { setNear(null); setMsg("Couldn't load nearby places. Try the Google Maps link instead."); }
     }, () => { setNear(null); setMsg("Allow location access to see restaurants around you."); }, { enableHighAccuracy: true, timeout: 12000 });
   }
